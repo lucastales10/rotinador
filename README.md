@@ -6,6 +6,10 @@
 
 Planejador de rotina semanal em uma única página, feito com HTML, CSS e JavaScript puros. Você escolhe uma categoria para cada horário da semana, vê quantas horas dedica a cada atividade e exporta tudo em PDF.
 
+<p align="center">
+  <img src="docs/images/tela.png" alt="Tela do Rotinador">
+</p>
+
 ## Funcionalidades
 
 - **Grade semanal:** de segunda a domingo, das 06:00 às 23:00, com uma lista de categorias em cada horário.
