@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.png" alt="Logo do Rotinador" width="160">
+</p>
+
 # Rotinador
 
 Planejador de rotina semanal em uma única página, feito com HTML, CSS e JavaScript puros. Você escolhe uma categoria para cada horário da semana, vê quantas horas dedica a cada atividade e exporta tudo em PDF.
@@ -11,7 +15,7 @@ Planejador de rotina semanal em uma única página, feito com HTML, CSS e JavaSc
 - **Exportar em PDF:** gera um arquivo A4 em paisagem com a grade colorida e a legenda de horas.
 - **Salvamento automático:** a rotina fica guardada no navegador (`localStorage`), sem conta e sem servidor.
 - **Tema claro e escuro:** acompanha a preferência do sistema.
-- **Responsivo:** a grade scrolla na horizontal em telas pequenas e respeita as áreas seguras de celulares.
+- **Responsivo:** a grade rola na horizontal em telas pequenas e respeita as áreas seguras de celulares.
 
 ## Como usar
 
@@ -83,8 +87,9 @@ const KEY = "rotina-semanal-v1";
 
 ```
 rotinador/
-├── index.html   # página completa: estrutura, estilos e lógica
-├── LICENSE      # GNU GPL v3.0
+├── docs/
+├── index.html         # página completa: estrutura, estilos e lógica
+├── LICENSE            # GNU GPL v3.0
 └── README.md
 ```
 
