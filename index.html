@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="utf-8">
+    <title>Rotina</title>
+    <meta name="claude:search"
+        content="Planejador de rotina semanal. Você escolhe uma categoria (faculdade, estágio, treino, estudo e outras) para cada hora de segunda a domingo e vê o resumo de horas por categoria. Visual colorido, com botão para exportar em PDF. Também conhecido como agenda semanal ou grade de horários.">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #f4f6fb;
+            --card: #fff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --line: #e5e7eb;
+            --accent: #2563eb;
+            --head: #1d4ed8;
+            --hour: #f3f4f6;
+            box-sizing: border-box;
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px)
+        }
+
+        @media (prefers-color-scheme:dark) {
+            :root:not([data-theme="light"]) {
+                --bg: #0f172a;
+                --card: #1e293b;
+                --text: #e5e7eb;
+                --muted: #94a3b8;
+                --line: #334155;
+                --accent: #60a5fa;
+                --head: #1e40af;
+                --hour: #273449
+            }
+        }
+
+        :root[data-theme="dark"] {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #e5e7eb;
+            --muted: #94a3b8;
+            --line: #334155;
+            --accent: #60a5fa;
+            --head: #1e40af;
+            --hour: #273449
+        }
+
+        html {
+            scroll-padding-top: env(safe-area-inset-top, 0px)
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+            line-height: 1.4
+        }
+
+        .wrap {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 24px 16px 40px
+        }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.7rem
+        }
+
+        .sub {
+            margin: 2px 0 0;
+            color: var(--muted);
+            font-size: .95rem
+        }
+
+        .btns {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap
+        }
+
+        button {
+            font: inherit;
+            font-weight: 600;
+            border-radius: 10px;
+            padding: 10px 16px;
+            cursor: pointer;
+            border: 1px solid var(--line);
+            background: var(--card);
+            color: var(--text)
+        }
+
+        button.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--line);
+            border-radius: 16px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, .06)
+        }
+
+        .scroll {
+            overflow-x: auto
+        }
+
+        table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: 100%;
+            min-width: 900px
+        }
+
+        th {
+            background: var(--head);
+            color: #fff;
+            padding: 12px 8px;
+            font-size: .9rem;
+            position: sticky;
+            top: 0
+        }
+
+        th:first-child {
+            border-top-left-radius: 16px
+        }
+
+        th:last-child {
+            border-top-right-radius: 16px
+        }
+
+        td {
+            padding: 4px;
+            border-bottom: 1px solid var(--line);
+            text-align: center
+        }
+
+        td.h {
+            background: var(--hour);
+            font-weight: 700;
+            width: 76px;
+            font-size: .9rem
+        }
+
+        select {
+            width: 100%;
+            min-width: 104px;
+            padding: 8px 4px;
+            border-radius: 8px;
+            border: 1px dashed var(--line);
+            background: transparent;
+            color: var(--muted);
+            font: inherit;
+            font-size: .88rem;
+            font-weight: 600;
+            text-align: center;
+            text-align-last: center;
+            cursor: pointer;
+            appearance: none;
+            -webkit-appearance: none
+        }
+
+        select.on {
+            border: 1px solid transparent;
+            color: #1f2937
+        }
+
+        select option {
+            color: #111;
+            background: #fff
+        }
+
+        .sum {
+            margin-top: 20px;
+            padding: 18px
+        }
+
+        .sum h2 {
+            margin: 0 0 12px;
+            font-size: 1.15rem
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            gap: 10px 18px
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 96px 1fr 44px;
+            align-items: center;
+            gap: 8px;
+            font-size: .9rem
+        }
+
+        .bar {
+            height: 12px;
+            border-radius: 6px;
+            background: var(--line);
+            overflow: hidden
+        }
+
+        .bar i {
+            display: block;
+            height: 100%;
+            border-radius: 6px
+        }
+
+        .row b {
+            text-align: right
+        }
+
+        .tot {
+            margin: 14px 0 0;
+            color: var(--muted);
+            font-size: .9rem
+        }
+
+        #toast {
+            position: fixed;
+            left: 50%;
+            bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+            transform: translateX(-50%);
+            background: #111827;
+            color: #fff;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: .9rem;
+            display: none;
+            max-width: 90vw
+        }
+
+        @media print {
+            body {
+                background: #fff
+            }
+
+            .btns,
+            #toast {
+                display: none
+            }
+
+            .card {
+                box-shadow: none
+            }
+
+            select {
+                border: 0 !important
+            }
+
+            .scroll {
+                overflow: visible
+            }
+
+            table {
+                min-width: 0
+            }
+
+            @page {
+                size: A4 landscape;
+                margin: 10mm
+            }
+        }
+
+        /* Liquid Glass */
+        :root {
+            --glass: rgba(255, 255, 255, .38);
+            --glass-strong: rgba(255, 255, 255, .55);
+            --glass-brd: rgba(255, 255, 255, .7);
+            --glass-shadow: 0 8px 32px rgba(31, 38, 135, .18);
+            --hl: inset 0 1.5px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(255, 255, 255, .25);
+            --hour: rgba(255, 255, 255, .35);
+            --line: rgba(255, 255, 255, .55);
+            --bg1: #b9cdff;
+            --bg2: #e9c9ff;
+            --bg3: #ffd0df;
+            --bg4: #bff0ff
+        }
+
+        @media (prefers-color-scheme:dark) {
+            :root:not([data-theme="light"]) {
+                --glass: rgba(30, 41, 70, .42);
+                --glass-strong: rgba(60, 75, 120, .5);
+                --glass-brd: rgba(255, 255, 255, .18);
+                --glass-shadow: 0 8px 32px rgba(0, 0, 0, .45);
+                --hl: inset 0 1.5px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(255, 255, 255, .06);
+                --hour: rgba(255, 255, 255, .07);
+                --line: rgba(255, 255, 255, .12);
+                --bg1: #1e2a6b;
+                --bg2: #4a1f6e;
+                --bg3: #6b1f45;
+                --bg4: #0f4b66
+            }
+        }
+
+        :root[data-theme="dark"] {
+            --glass: rgba(30, 41, 70, .42);
+            --glass-strong: rgba(60, 75, 120, .5);
+            --glass-brd: rgba(255, 255, 255, .18);
+            --glass-shadow: 0 8px 32px rgba(0, 0, 0, .45);
+            --hl: inset 0 1.5px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(255, 255, 255, .06);
+            --hour: rgba(255, 255, 255, .07);
+            --line: rgba(255, 255, 255, .12);
+            --bg1: #1e2a6b;
+            --bg2: #4a1f6e;
+            --bg3: #6b1f45;
+            --bg4: #0f4b66
+        }
+
+        html {
+            background: var(--bg1)
+        }
+
+        body {
+            background: transparent;
+            min-height: 100vh
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background: radial-gradient(40vmax 40vmax at 12% 15%, var(--bg1), transparent 70%), radial-gradient(45vmax 45vmax at 88% 10%, var(--bg2), transparent 70%), radial-gradient(45vmax 45vmax at 80% 90%, var(--bg3), transparent 70%), radial-gradient(40vmax 40vmax at 10% 88%, var(--bg4), transparent 70%), linear-gradient(135deg, var(--bg1), var(--bg2))
+        }
+
+        h1 {
+            letter-spacing: -.02em;
+            font-weight: 700
+        }
+
+        .card {
+            background: var(--glass);
+            border: 1px solid var(--glass-brd);
+            border-radius: 28px;
+            box-shadow: var(--glass-shadow), var(--hl);
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+            backdrop-filter: blur(28px) saturate(180%)
+        }
+
+        th {
+            background: rgba(37, 99, 235, .45);
+            color: #fff;
+            border-bottom: 1px solid var(--glass-brd);
+            -webkit-backdrop-filter: blur(20px);
+            backdrop-filter: blur(20px);
+            text-shadow: 0 1px 2px rgba(0, 0, 0, .25);
+            font-weight: 600
+        }
+
+        th:first-child {
+            border-top-left-radius: 28px
+        }
+
+        th:last-child {
+            border-top-right-radius: 28px
+        }
+
+        td {
+            border-bottom: 1px solid var(--line)
+        }
+
+        tr:last-child td {
+            border-bottom: 0
+        }
+
+        td.h {
+            background: var(--hour);
+            color: var(--text)
+        }
+
+        select {
+            border: 1px dashed var(--glass-brd);
+            border-radius: 14px;
+            padding: 9px 4px;
+            transition: transform .15s ease, box-shadow .15s ease
+        }
+
+        select:hover {
+            transform: scale(1.04);
+            background: var(--glass-strong) !important
+        }
+
+        select.on {
+            border: 1px solid rgba(255, 255, 255, .7);
+            box-shadow: var(--hl), 0 4px 12px rgba(31, 38, 135, .15)
+        }
+
+        button {
+            background: var(--glass);
+            border: 1px solid var(--glass-brd);
+            color: var(--text);
+            border-radius: 999px;
+            padding: 11px 20px;
+            box-shadow: var(--glass-shadow), var(--hl);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            backdrop-filter: blur(20px) saturate(180%);
+            transition: transform .15s ease, background .15s ease
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            background: var(--glass-strong)
+        }
+
+        button:active {
+            transform: scale(.97)
+        }
+
+        button.primary {
+            background: linear-gradient(180deg, rgba(96, 165, 250, .85), rgba(37, 99, 235, .85));
+            border-color: rgba(255, 255, 255, .55);
+            color: #fff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, .25)
+        }
+
+        button.primary:hover {
+            background: linear-gradient(180deg, rgba(125, 185, 255, .92), rgba(59, 115, 240, .92))
+        }
+
+        .bar {
+            background: rgba(255, 255, 255, .35);
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12)
+        }
+
+        .bar i {
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7)
+        }
+
+        #toast {
+            background: var(--glass-strong);
+            color: var(--text);
+            border: 1px solid var(--glass-brd);
+            box-shadow: var(--glass-shadow), var(--hl);
+            -webkit-backdrop-filter: blur(24px);
+            backdrop-filter: blur(24px);
+            border-radius: 999px;
+            padding: 11px 20px
+        }
+
+        @media print {
+
+            html,
+            body {
+                background: #fff
+            }
+
+            body::before {
+                display: none
+            }
+
+            .card {
+                background: #fff;
+                -webkit-backdrop-filter: none;
+                backdrop-filter: none
+            }
+
+            th {
+                background: #1d4ed8;
+                -webkit-backdrop-filter: none;
+                backdrop-filter: none
+            }
+        }
+
+        /* Paleta Claude */
+        :root {
+            --text: #141413;
+            --muted: #6b685f;
+            --accent: #d97757;
+            --glass: rgba(255, 252, 247, .5);
+            --glass-strong: rgba(255, 252, 247, .72);
+            --glass-brd: rgba(255, 255, 255, .75);
+            --glass-shadow: 0 8px 32px rgba(120, 80, 50, .16);
+            --hour: rgba(235, 219, 188, .5);
+            --line: rgba(176, 174, 165, .35);
+            --bg1: #f1d3c0;
+            --bg2: #e6dfee;
+            --bg3: #f2e3bf;
+            --bg4: #dde8d0
+        }
+
+        @media (prefers-color-scheme:dark) {
+            :root:not([data-theme="light"]) {
+                --text: #faf9f5;
+                --muted: #b0aea5;
+                --accent: #e08a6a;
+                --glass: rgba(48, 44, 40, .5);
+                --glass-strong: rgba(70, 64, 58, .6);
+                --glass-brd: rgba(250, 249, 245, .16);
+                --glass-shadow: 0 8px 32px rgba(0, 0, 0, .5);
+                --hour: rgba(250, 249, 245, .06);
+                --line: rgba(250, 249, 245, .12);
+                --bg1: #4a2c20;
+                --bg2: #2c2b36;
+                --bg3: #4a3a22;
+                --bg4: #283121
+            }
+        }
+
+        :root[data-theme="dark"] {
+            --text: #faf9f5;
+            --muted: #b0aea5;
+            --accent: #e08a6a;
+            --glass: rgba(48, 44, 40, .5);
+            --glass-strong: rgba(70, 64, 58, .6);
+            --glass-brd: rgba(250, 249, 245, .16);
+            --glass-shadow: 0 8px 32px rgba(0, 0, 0, .5);
+            --hour: rgba(250, 249, 245, .06);
+            --line: rgba(250, 249, 245, .12);
+            --bg1: #4a2c20;
+            --bg2: #2c2b36;
+            --bg3: #4a3a22;
+            --bg4: #283121
+        }
+
+        html {
+            background: #faf9f5
+        }
+
+        @media (prefers-color-scheme:dark) {
+
+            :root:not([data-theme="light"]) html,
+            :root:not([data-theme="light"]) {
+                background: #141413
+            }
+        }
+
+        :root[data-theme="dark"] html,
+        :root[data-theme="dark"] {
+            background: #141413
+        }
+
+        h1 {
+            font-family: Georgia, "Times New Roman", serif;
+            font-weight: 500;
+            letter-spacing: -.01em
+        }
+
+        th {
+            background: rgba(196, 98, 63, .85)
+        }
+
+        button.primary {
+            background: linear-gradient(180deg, rgba(226, 134, 102, .95), rgba(196, 98, 63, .95));
+            border-color: rgba(255, 255, 255, .5)
+        }
+
+        button.primary:hover {
+            background: linear-gradient(180deg, rgba(234, 150, 120, .98), rgba(206, 108, 72, .98))
+        }
+
+        select.on {
+            color: #141413
+        }
+
+        @media print {
+            th {
+                background: #c4623f !important
+            }
+        }
+
+        #selbar {
+            position: fixed;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+            width: min(900px, calc(100vw - 24px));
+            z-index: 20;
+            padding: 14px 16px;
+            border-radius: 24px;
+            background: var(--glass-strong);
+            border: 1px solid var(--glass-brd);
+            box-shadow: var(--glass-shadow), var(--hl);
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+            backdrop-filter: blur(28px) saturate(180%);
+            display: none;
+            max-height: 45vh;
+            overflow: auto
+        }
+
+        #selbar.show {
+            display: block
+        }
+
+        .bhead {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px 14px;
+            align-items: baseline;
+            margin-bottom: 10px
+        }
+
+        .hint {
+            color: var(--muted);
+            font-size: .82rem
+        }
+
+        #chipbox {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px
+        }
+
+        .chip {
+            padding: 6px 12px;
+            font-size: .85rem
+        }
+
+        .chip:disabled {
+            opacity: .45;
+            cursor: not-allowed;
+            transform: none
+        }
+
+        .bact {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            flex-wrap: wrap
+        }
+
+        .bact button {
+            padding: 7px 14px;
+            font-size: .88rem
+        }
+
+        .multi,
+        .multi td[data-d] {
+            -webkit-user-select: none;
+            user-select: none
+        }
+
+        .multi td[data-d] {
+            cursor: cell;
+            touch-action: none
+        }
+
+        .multi select {
+            pointer-events: none
+        }
+
+        .multi th[data-d],
+        .multi td.h {
+            cursor: pointer
+        }
+
+        td.picked {
+            background: rgba(217, 119, 87, .32);
+            box-shadow: inset 0 0 0 2px var(--accent)
+        }
+
+        button.active {
+            background: linear-gradient(180deg, rgba(226, 134, 102, .95), rgba(196, 98, 63, .95));
+            border-color: rgba(255, 255, 255, .5);
+            color: #fff
+        }
+
+        #toast {
+            z-index: 30
+        }
+
+        @media print {
+            #selbar {
+                display: none !important
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <header>
+            <div>
+                <h1>Minha Rotina Semanal</h1>
+                <p class="sub">Escolha uma categoria para cada horário. O resumo se atualiza sozinho.</p>
+            </div>
+            <div class="btns"><button id="multi">Selecionar vários</button><button id="clear">Limpar
+                    tudo</button><button id="pdf" class="primary">Exportar em PDF</button></div>
+        </header>
+        <div class="card scroll">
+            <table id="tbl"></table>
+        </div>
+        <section class="card sum">
+            <h2>Horas por categoria</h2>
+            <div class="grid" id="sum"></div>
+            <p class="tot" id="tot"></p>
+        </section>
+    </div>
+    <div id="selbar">
+        <div class="bhead"><b id="selcount"></b><span class="hint">Arraste sobre a grade, clique em horários soltos ou
+                em um dia ou hora para marcar a coluna ou linha inteira. Depois escolha a categoria.</span></div>
+        <div id="chipbox"></div>
+        <div class="bact"><button id="selclear">Limpar horários</button><button id="selcancel">Desmarcar</button></div>
+    </div>
+    <div id="toast"></div>
+    <script>
+        const CATS = [["Trabalho", "#d8d6ea"], ["Treino", "#eeb59a"], ["Estudo", "#d0dcbd"], ["Refeição", "#f1e2bc"], ["Lazer", "#efc6d4"], ["Locomoção", "#a9cbe6"]];
+        const DAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
+        const H0 = 6, H1 = 23, KEY = "rotina-semanal-v1";
+        const COLOR = Object.fromEntries(CATS);
+        let state = {};
+        try {state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}} catch (e) {state = {}}
+        function save() {try {localStorage.setItem(KEY, JSON.stringify(state))} catch (e) { } }
+        const pad = h => String(h).padStart(2, "0") + ":00";
+        function paint(sel, v) {sel.className = v ? "on" : ""; sel.style.background = v ? COLOR[v] + "d9" : "transparent"}
+        function build() {
+            const t = document.getElementById("tbl"); t.innerHTML = "";
+            const hr = t.insertRow();
+            ["Horário", ...DAYS].forEach((d, i) => {const th = document.createElement("th"); th.textContent = d; if (i > 0) th.dataset.d = i - 1; hr.appendChild(th)});
+            for (let h = H0; h <= H1; h++) {
+                const r = t.insertRow();
+                const c = r.insertCell(); c.className = "h"; c.dataset.h = h; c.textContent = pad(h);
+                DAYS.forEach((_, d) => {
+                    const k = h + "-" + d, td = r.insertCell(), s = document.createElement("select"); td.dataset.h = h; td.dataset.d = d; sels[k] = s;
+                    const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "—"; s.appendChild(o0);
+                    CATS.forEach(([n]) => {const o = document.createElement("option"); o.value = n; o.textContent = n; s.appendChild(o)});
+                    if (state[k] && COLOR[state[k]]) s.value = state[k];
+                    paint(s, s.value);
+                    s.onchange = () => {if (s.value) state[k] = s.value; else delete state[k]; paint(s, s.value); save(); summary()};
+                    td.appendChild(s);
+                });
+            }
+        }
+        function counts() {const c = Object.fromEntries(CATS.map(([n]) => [n, 0])); Object.values(state).forEach(v => {if (v in c) c[v]++}); return c}
+        function summary() {
+            const c = counts(), total = Object.values(c).reduce((a, b) => a + b, 0), box = document.getElementById("sum");
+            box.innerHTML = "";
+            CATS.forEach(([n, col]) => {
+                const row = document.createElement("div"); row.className = "row";
+                const a = document.createElement("span"); a.textContent = n;
+                const bar = document.createElement("div"); bar.className = "bar";
+                const i = document.createElement("i"); i.style.width = (total ? c[n] / total * 100 : 0) + "%"; i.style.background = col; bar.appendChild(i);
+                const b = document.createElement("b"); b.textContent = c[n] + "h";
+                row.append(a, bar, b); box.appendChild(row);
+            });
+            const slots = (H1 - H0 + 1) * 7;
+            document.getElementById("tot").textContent = total + "h planejadas de " + slots + "h na semana (" + (slots - total) + "h ainda sem categoria).";
+        }
+        function toast(m) {const t = document.getElementById("toast"); t.textContent = m; t.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", 4000)}
+        const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+        function makePDF() {
+            const {jsPDF} = window.jspdf;
+            const doc = new jsPDF({orientation: "landscape", unit: "mm", format: "a4"});
+            doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(31, 41, 55);
+            doc.text("Minha Rotina Semanal", 14, 14);
+            const x0 = 14, w0 = 20, w = (297 - 28 - w0) / 7, y0 = 20, rh = 8;
+            doc.setFontSize(10); doc.setFillColor(196, 98, 63); doc.setTextColor(255, 255, 255);
+            doc.rect(x0, y0, w0 + w * 7, rh, "F");
+            doc.text("Horário", x0 + w0 / 2, y0 + 5.4, {align: "center"});
+            DAYS.forEach((d, i) => doc.text(d, x0 + w0 + w * i + w / 2, y0 + 5.4, {align: "center"}));
+            doc.setDrawColor(220, 223, 228); doc.setLineWidth(.2);
+            for (let h = H0; h <= H1; h++) {
+                const y = y0 + rh * (h - H0 + 1);
+                doc.setFillColor(243, 244, 246); doc.rect(x0, y, w0, rh, "FD");
+                doc.setFont("helvetica", "bold"); doc.setTextColor(31, 41, 55); doc.setFontSize(9);
+                doc.text(pad(h), x0 + w0 / 2, y + 5.3, {align: "center"});
+                DAYS.forEach((_, d) => {
+                    const v = state[h + "-" + d], x = x0 + w0 + w * d;
+                    if (v && COLOR[v]) {const [r, g, b] = rgb(COLOR[v]); doc.setFillColor(r, g, b); doc.rect(x, y, w, rh, "FD"); doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(31, 41, 55); doc.text(v, x + w / 2, y + 5.3, {align: "center"})}
+                    else doc.rect(x, y, w, rh, "S");
+                });
+            }
+            const c = counts(), ly = y0 + rh * (H1 - H0 + 1) + 9;
+            doc.setFontSize(8.5);
+            CATS.forEach(([n, col], i) => {
+                const x = 14 + (i % 7) * 38, yy = ly + Math.floor(i / 7) * 7, [r, g, b] = rgb(col);
+                doc.setFillColor(r, g, b); doc.rect(x, yy - 3, 4, 4, "F");
+                doc.setFont("helvetica", "normal"); doc.setTextColor(31, 41, 55);
+                doc.text(n + ": " + c[n] + "h", x + 6, yy);
+            });
+            return doc.output("blob");
+        }
+        document.getElementById("pdf").onclick = async () => {
+            if (!window.jspdf) {toast("Não foi possível carregar o gerador de PDF."); return }
+            let dl = null;
+            try {dl = window.claude && await window.claude.use("downloads")} catch (e) { }
+            if (!dl && !window.claude) {const a = document.createElement("a"); a.href = URL.createObjectURL(makePDF()); a.download = "minha-rotina-semanal.pdf"; document.body.appendChild(a); a.click(); a.remove(); toast("PDF gerado!"); return }
+            if (!dl) {toast("Download indisponível aqui. Use Exportar → PDF no menu do artefato."); return }
+            try {await dl.save({filename: "minha-rotina-semanal.pdf", data: makePDF()}); toast("PDF salvo!")}
+            catch (e) {if (!e || e.code !== "declined") toast("Não foi possível salvar o PDF.")}
+        };
+        document.getElementById("clear").onclick = () => {
+            if (!Object.keys(state).length) return;
+            const b = document.getElementById("clear");
+            if (b.dataset.ask) {state = {}; save(); build(); summary(); clearSel(); b.textContent = "Limpar tudo"; delete b.dataset.ask}
+            else {b.dataset.ask = "1"; b.textContent = "Clique de novo para confirmar"; setTimeout(() => {b.textContent = "Limpar tudo"; delete b.dataset.ask}, 3000)}
+        };
+    </script>
+    <script>
+        const sels = {};
+        let sel = new Set(), multiOn = false, drag = null;
+        const tb = document.getElementById("tbl"), selbar = document.getElementById("selbar"), mb = document.getElementById("multi");
+        function renderSel() {
+            tb.querySelectorAll("td[data-d]").forEach(td => td.classList.toggle("picked", sel.has(td.dataset.h + "-" + td.dataset.d)));
+            document.getElementById("selcount").textContent = sel.size + (sel.size === 1 ? " horário selecionado" : " horários selecionados");
+            selbar.classList.toggle("show", multiOn);
+            document.querySelectorAll(".chip").forEach(c => c.disabled = !sel.size);
+        }
+        function clearSel() {sel.clear(); renderSel()}
+        function apply(v) {
+            sel.forEach(k => {const s = sels[k]; if (!s) return; if (v) {state[k] = v; s.value = v} else {delete state[k]; s.value = ""} paint(s, s.value)});
+            save(); summary(); sel.clear(); renderSel();
+        }
+        function setMulti(on) {multiOn = on; tb.classList.toggle("multi", on); mb.textContent = on ? "Sair da seleção" : "Selecionar vários"; mb.classList.toggle("active", on); document.body.style.paddingBottom = on ? "240px" : ""; sel.clear(); renderSel()}
+        const chipBox = document.getElementById("chipbox");
+        CATS.forEach(([n, col]) => {const b = document.createElement("button"); b.className = "chip"; b.textContent = n; b.style.background = col + "d9"; b.style.color = "#141413"; b.onclick = () => apply(n); chipBox.appendChild(b)});
+        mb.onclick = () => setMulti(!multiOn);
+        document.getElementById("selclear").onclick = () => apply("");
+        document.getElementById("selcancel").onclick = clearSel;
+        tb.addEventListener("pointerdown", e => {
+            if (!multiOn) return;
+            const td = e.target.closest("td[data-d]"); if (!td) return;
+            e.preventDefault();
+            drag = {h: +td.dataset.h, d: +td.dataset.d, base: new Set(sel), moved: false};
+        });
+        document.addEventListener("pointermove", e => {
+            if (!drag) return;
+            const el = document.elementFromPoint(e.clientX, e.clientY), td = el && el.closest ? el.closest("td[data-d]") : null;
+            if (!td) return;
+            const h = +td.dataset.h, d = +td.dataset.d;
+            if (!drag.moved && h === drag.h && d === drag.d) return;
+            drag.moved = true;
+            sel = new Set(drag.base);
+            for (let i = Math.min(h, drag.h); i <= Math.max(h, drag.h); i++)for (let j = Math.min(d, drag.d); j <= Math.max(d, drag.d); j++)sel.add(i + "-" + j);
+            renderSel();
+        });
+        document.addEventListener("pointerup", () => {
+            if (!drag) return;
+            if (!drag.moved) {const k = drag.h + "-" + drag.d; if (sel.has(k)) sel.delete(k); else sel.add(k); renderSel()}
+            drag = null;
+        });
+        document.addEventListener("pointercancel", () => {drag = null});
+        tb.addEventListener("click", e => {
+            if (!multiOn) return;
+            const th = e.target.closest("th[data-d]"), hc = e.target.closest("td.h"), keys = [];
+            if (th) {for (let h = H0; h <= H1; h++)keys.push(h + "-" + th.dataset.d)}
+            else if (hc) {for (let d = 0; d < 7; d++)keys.push(hc.dataset.h + "-" + d)}
+            else return;
+            const all = keys.every(k => sel.has(k));
+            keys.forEach(k => all ? sel.delete(k) : sel.add(k));
+            renderSel();
+        });
+        document.addEventListener("keydown", e => {if (e.key === "Escape" && multiOn) setMulti(false)});
+        document.addEventListener("pointerdown", e => {if (multiOn && !e.target.closest("#tbl,#selbar,.btns,#toast")) setMulti(false)});
+    </script>
+    <script>
+        build(); summary();
+    </script>
+</body>
+
+</html>
