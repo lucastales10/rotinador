@@ -779,7 +779,7 @@
                     else doc.rect(x, y, w, rh, "S");
                 });
             }
-            const c = counts(), ly = y0 + rh * (H1 - H0 + 1) + 9;
+            const c = counts(), ly = y0 + rh * (H1 - H0 + 2) + 8;
             doc.setFontSize(8.5);
             CATS.forEach(([n, col], i) => {
                 const x = 14 + (i % 7) * 38, yy = ly + Math.floor(i / 7) * 7, [r, g, b] = rgb(col);
